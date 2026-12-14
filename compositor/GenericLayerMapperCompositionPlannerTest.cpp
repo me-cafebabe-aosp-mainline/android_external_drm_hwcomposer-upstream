@@ -261,6 +261,30 @@ TEST(GenericLayerMapperCompositionPlannerTest,
 }
 
 TEST(GenericLayerMapperCompositionPlannerTest,
+     UnknownColorspaceClearsPreviousLayerColorspace) {
+  MockCompositorDisplay mock_display;
+  HwcLayer layer = CompositorTestUtils::CreateLayer(&mock_display,
+                                                    IRect{.left = 0,
+                                                          .top = 0,
+                                                          .right = 1920,
+                                                          .bottom = 1080},
+                                                    /*z_order=*/0,
+                                                    CompositionType::kDevice);
+  HwcLayer::LayerProperties props;
+  props.colorspace = HwcColorspace::kBt2020;
+  props.transfer_func = TransferFunction::kPq;
+  layer.SetLayerProperties(props);
+  EXPECT_EQ(layer.GetLayerData().colorspace, HwcColorspace::kBt2020);
+  EXPECT_EQ(layer.GetLayerData().transfer_func, TransferFunction::kPq);
+
+  props.colorspace = HwcColorspace::kDefault;
+  props.transfer_func = TransferFunction::kUnknown;
+  layer.SetLayerProperties(props);
+  EXPECT_EQ(layer.GetLayerData().colorspace, HwcColorspace::kDefault);
+  EXPECT_EQ(layer.GetLayerData().transfer_func, TransferFunction::kUnknown);
+}
+
+TEST(GenericLayerMapperCompositionPlannerTest,
      DifferentColorspacesSupportedWithColorPipeline) {
   GenericLayerMapperCompositionPlanner planner;
   MockCompositorDisplay mock_display;
