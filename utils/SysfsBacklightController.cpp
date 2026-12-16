@@ -199,14 +199,19 @@ auto SysfsBacklightController::SetBrightness(std::optional<float> brightness)
   int normalized = 1 + static_cast<int>((max_ - 1) * val);
   ALOGV("Set brightness to %f (signal=%f/value=%d)", *brightness, val,
         normalized);
+  if (last_brightness_ == normalized) {
+    return true;
+  }
   std::string brightness_path(sysfs_path_);
   brightness_path += "brightness";
   if (!file_intf_->WriteStringToFile(std::to_string(normalized),
                                      brightness_path)) {
     ALOGE("Failed to set brightness to %d at %s (%d)", normalized,
           brightness_path.c_str(), errno);
+    last_brightness_.reset();
     return false;
   }
+  last_brightness_ = normalized;
   return true;
 }
 

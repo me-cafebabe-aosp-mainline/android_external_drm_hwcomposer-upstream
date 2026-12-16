@@ -72,6 +72,7 @@ class SysfsBacklightFileInterfaceFake {
       power_val_ = content;
     } else if (file == "brightness") {
       brightness_val_ = content;
+      ++brightness_writes_;
     } else {
       return false;
     }
@@ -93,6 +94,9 @@ class SysfsBacklightFileInterfaceFake {
   std::string ScaleVal() const {
     return scale_val_;
   }
+  int BrightnessWrites() const {
+    return brightness_writes_;
+  }
 
  private:
   std::string path_;
@@ -100,6 +104,7 @@ class SysfsBacklightFileInterfaceFake {
   std::string max_brightness_val_;
   std::string brightness_val_;
   std::string scale_val_;
+  int brightness_writes_ = 0;
 };
 
 class TestBacklightFileInterface : public BacklightFileInterface {
@@ -377,6 +382,25 @@ TEST_F(SysfsBacklightControllerTest,
   EXPECT_TRUE(bl.bl->SetBrightness(ColorUtil::ScaleBrightnessIfNeeded(0.5F)));
   // 0.5F scaled to 0.55F -> 1 + (10000 - 1) * 0.55 = 5500
   EXPECT_EQ(bl.fake->BrightnessVal(), "5500");
+}
+
+TEST_F(SysfsBacklightControllerTest, SetSameBrightnessWritesOnce) {
+  static constexpr int kMaxBrightness = 24;
+  TestSysfsBacklightController bl = TestSysfsBacklightController("bl-0", true,
+                                                                 kMaxBrightness,
+                                                                 0, true);
+  ASSERT_NE(bl.bl, nullptr);
+  ASSERT_NE(bl.fake, nullptr);
+
+  EXPECT_TRUE(bl.bl->SetBrightness(0.5F));
+  EXPECT_TRUE(bl.bl->SetBrightness(0.5F));
+  // 0.51 maps to the same level as 0.5 on a 24-level backlight.
+  EXPECT_TRUE(bl.bl->SetBrightness(0.51F));
+  EXPECT_EQ(bl.fake->BrightnessWrites(), 1);
+
+  EXPECT_TRUE(bl.bl->SetBrightness(1.0F));
+  EXPECT_EQ(bl.fake->BrightnessWrites(), 2);
+  EXPECT_EQ(bl.fake->BrightnessVal(), "24");
 }
 
 }  // namespace android::drm_hwcomposer

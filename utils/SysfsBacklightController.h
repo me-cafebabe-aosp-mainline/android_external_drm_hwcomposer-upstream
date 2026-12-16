@@ -70,6 +70,7 @@ class SysfsBacklightController : public BacklightController {
   bool powered_;
   float max_;
   bool hw_handles_encoding_;
+  std::optional<int> last_brightness_;
   std::unique_ptr<BacklightFileInterface> file_intf_;
 };
 
