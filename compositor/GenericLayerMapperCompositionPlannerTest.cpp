@@ -207,6 +207,60 @@ TEST(GenericLayerMapperCompositionPlannerTest,
 }
 
 TEST(GenericLayerMapperCompositionPlannerTest,
+     DefaultAndBt709ColorspacesUseDeviceComposition) {
+  GenericLayerMapperCompositionPlanner planner;
+  MockCompositorDisplay mock_display;
+
+  HwcLayer layer1 = CompositorTestUtils::CreateLayer(&mock_display,
+                                                     IRect{.left = 0,
+                                                           .top = 0,
+                                                           .right = 1920,
+                                                           .bottom = 1080},
+                                                     /*z_order=*/0,
+                                                     CompositionType::kDevice,
+                                                     /*alpha=*/kOpaque);
+  HwcLayer::LayerProperties props1;
+  props1.colorspace = HwcColorspace::kBt709;
+  layer1.SetLayerProperties(props1);
+
+  HwcLayer layer2 = CompositorTestUtils::CreateLayer(&mock_display,
+                                                     IRect{.left = 0,
+                                                           .top = 0,
+                                                           .right = 1920,
+                                                           .bottom = 100},
+                                                     /*z_order=*/1,
+                                                     CompositionType::kDevice,
+                                                     /*alpha=*/kOpaque);
+  HwcLayer::LayerProperties props2;
+  props2.colorspace = HwcColorspace::kDefault;
+  layer2.SetLayerProperties(props2);
+
+  EXPECT_CALL(mock_display, GetOrderLayersByZPos())
+      .WillOnce(Return(std::vector<const HwcLayer*>{&layer1, &layer2}));
+
+  EXPECT_CALL(mock_display, GetLastPresentedComposition())
+      .WillRepeatedly(ReturnRefOfCopy(PresentedCompositionCache()));
+
+  EXPECT_CALL(mock_display, CtmByGpu()).WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_display, GetFlatCon()).WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(mock_display, ForcedScalingWithGpu())
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(mock_display, UseColorPipeline()).WillRepeatedly(Return(false));
+
+  EXPECT_CALL(mock_display, GetNumAvailablePlanes()).WillRepeatedly(Return(4));
+  EXPECT_CALL(mock_display, GetCursorPlane()).WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(mock_display, TestComposition(_))
+      .WillRepeatedly(Return(CommitStatus::Success()));
+
+  auto result = planner.ValidateDisplay(&mock_display);
+
+  EXPECT_EQ(result.composition.composition_types,
+            (CompositionPlanner::CompositionTypeMap{
+                {&layer1, CompositionType::kDevice},
+                {&layer2, CompositionType::kDevice}}));
+}
+
+TEST(GenericLayerMapperCompositionPlannerTest,
      DifferentColorspacesSupportedWithColorPipeline) {
   GenericLayerMapperCompositionPlanner planner;
   MockCompositorDisplay mock_display;
