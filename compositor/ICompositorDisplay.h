@@ -50,6 +50,11 @@ class ICompositorDisplay {
   virtual size_t GetNumAvailablePlanes() const = 0;
   virtual std::shared_ptr<BindingOwner<DrmPlane>> GetCursorPlane() const = 0;
 
+  // Returns whether at least one usable non-cursor plane can display |layer|.
+  virtual bool HasValidPlaneForLayer(const HwcLayer & /*layer*/) const {
+    return true;
+  }
+
   virtual CommitStatus TestComposition(
       CompositionPlanner::ValidatedComposition &composition) const = 0;
 

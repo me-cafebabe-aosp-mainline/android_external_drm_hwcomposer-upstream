@@ -351,7 +351,9 @@ GenericLayerMapperCompositionPlanner::MapAllClientCompositionRequiredLayers(
     const std::vector<LayerMapping>& layers) {
   std::vector<LayerMapping> new_layers = layers;
   for (auto& [layer, composition_type] : new_layers) {
-    if (MustBeClientComposited(display, layer)) {
+    if (MustBeClientComposited(display, layer) ||
+        (layer->GetSfType() != CompositionType::kCursor &&
+         !IsLayerCached(*layer) && !display->HasValidPlaneForLayer(*layer))) {
       composition_type = CompositionType::kClient;
     }
   }

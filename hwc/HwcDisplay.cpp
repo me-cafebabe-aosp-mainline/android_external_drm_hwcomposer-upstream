@@ -109,8 +109,11 @@ void UpdateClientTargetIfNeeded(const HwcLayer &client_layer,
                                 LayerToPlaneJoiningPlan *composition_plan) {
   if (!composition_plan)
     return;
-  if (const auto client_z = composition_plan->client_z_order)
-    composition_plan->plan[*client_z].layer = client_layer.GetLayerData();
+  const auto client_idx = composition_plan->client_z_order;
+  if (!composition_plan->UpdateClientLayer(client_layer.GetLayerData())) {
+    ALOGE("%s: Invalid client plane index %d (plan size %zu)", __func__,
+          client_idx.value_or(0), composition_plan->plan.size());
+  }
 }
 
 }  // namespace
@@ -1495,19 +1498,30 @@ HwcDisplay::CreateLayerToPlaneJoiningPlan(
   ALOGW_IF(z_map.empty() && !cursor_layer.has_value(), "Empty composition");
 
   std::vector<LayerData> composition_layers;
+  std::vector<const HwcLayer *> ordered_layers;
+  composition_layers.reserve(z_map.size());
+  ordered_layers.reserve(z_map.size());
 
   // now that they're ordered by z, add them to the composition
   for (const auto &[_, layer] : z_map) {
     if (!layer->IsLayerUsableAsDevice()) {
       return nullptr;
     }
+    ordered_layers.push_back(layer);
     composition_layers.emplace_back(layer->GetLayerData());
   }
+  const auto client_index = FindClientPlanIndex(ordered_layers, &client_layer_);
+  if (client_z_order.has_value() && !client_index.has_value()) {
+    ALOGE("%s: Client layer missing from z_map (z_order=%u)", __func__,
+          client_z_order.value());
+    return nullptr;
+  }
+
   auto composition = LayerToPlaneJoiningPlan::
       CreateLayerToPlaneJoiningPlan(GetPipe(), std::move(composition_layers),
                                     std::move(cursor_layer));
   if (composition) {
-    composition->client_z_order = client_z_order;
+    composition->client_z_order = client_index;
   }
   return composition;
 }
@@ -1602,6 +1616,21 @@ size_t HwcDisplay::GetNumAvailablePlanes() const {
 
 std::shared_ptr<BindingOwner<DrmPlane>> HwcDisplay::GetCursorPlane() const {
   return pipeline_->GetUsablePlanes().second;
+}
+
+bool HwcDisplay::HasValidPlaneForLayer(const HwcLayer &layer) const {
+  if (IsInHeadlessMode() || !layer.IsLayerUsableAsDevice()) {
+    return false;
+  }
+  const auto &layer_data = layer.GetLayerData();
+  if (!layer_data.bi) {
+    return false;
+  }
+  const auto avail_planes = pipeline_->GetUsablePlanes().first;
+  return std::any_of(avail_planes.begin(), avail_planes.end(),
+                     [&layer_data](const auto &plane) {
+                       return plane->Get()->IsValidForLayer(&layer_data);
+                     });
 }
 
 bool HwcDisplay::CtmByGpu() const {

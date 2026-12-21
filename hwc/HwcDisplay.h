@@ -270,6 +270,7 @@ class HwcDisplay : public ICompositorDisplay {
 
   size_t GetNumAvailablePlanes() const override;
   std::shared_ptr<BindingOwner<DrmPlane>> GetCursorPlane() const override;
+  bool HasValidPlaneForLayer(const HwcLayer &layer) const override;
 
   // Whether the GPU should be responsible for the client CTM. (GPU is never
   // responsible for render intent CTM).

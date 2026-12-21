@@ -156,7 +156,12 @@ std::tuple<size_t, size_t> GenericCompositionPlanner::GetClientLayers(
   size_t client_size = 0;
 
   for (size_t z_order = 0; z_order < layers.size(); ++z_order) {
-    if (IsClientLayer(display, layers[z_order])) {
+    const bool is_cursor_on_cursor_plane = use_cursor_plane &&
+                                           layers[z_order]->GetSfType() ==
+                                               CompositionType::kCursor;
+    if (IsClientLayer(display, layers[z_order]) ||
+        (!is_cursor_on_cursor_plane &&
+         !display->HasValidPlaneForLayer(*layers[z_order]))) {
       if (client_size == 0) {
         client_start = z_order;
       }
