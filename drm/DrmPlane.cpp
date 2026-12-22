@@ -16,6 +16,7 @@
 
 #include "DrmPlane.h"
 
+#include <drm/drm_fourcc.h>
 #include <drm/drm_mode.h>
 #include <xf86drmMode.h>
 
@@ -369,6 +370,13 @@ bool DrmPlane::IsValidForLayer(const LayerData *layer) {
   }
 
   auto format = layer->bi->format;
+  /* Keep P010 on Turnip CLIENT until the DPU linear P010/CSC device
+   * composition path is fixed and validated.
+   */
+  if (format == DRM_FORMAT_P010) {
+    ALOGV("Plane %d: P010 device composition temporarily disabled", GetId());
+    return false;
+  }
   if (!IsFormatSupported(format)) {
     ALOGV("Plane %d does not supports %c%c%c%c format", GetId(), format,
           format >> 8, format >> 16, format >> 24);
